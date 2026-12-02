@@ -347,8 +347,7 @@ function renderOver(){
       <div>VÅDE KÆLDRE<b>${g.lost}</b></div><div>BEDSTE COMBO<b>x${g.best}</b></div>
     </div>
     ${qualifies?`<div class="row"><label for="nm">NY REKORD! Dine initialer:</label><input type="text" id="nm" maxlength="3" autocomplete="off" value="AAA"><button class="btn alt" type="button" id="saveName">GEM</button></div>`:''}
-    <div class="card"><h3>VIDENSKORT · ${title}</h3><ul>${lessons}</ul>
-      <p>Mere viden fra kommuner, forsyninger og rådgivere: <a href="https://www.dnnk.dk/vidensbank/" target="_blank" rel="noopener">DNNK's vidensbank</a></p></div>
+    <div class="card"><h3>VIDENSKORT · ${title}</h3><ul>${lessons}</ul></div>
     <h3>DEL DIN SCORE</h3>
     <textarea id="share" readonly>${esc(share)}</textarea>
     <div class="row"><button class="btn alt" type="button" id="copy">KOPIÉR TEKST</button><button class="btn alt" type="button" id="menu">MENU</button><button class="btn big" type="button" id="again">SPIL IGEN</button></div>
@@ -688,8 +687,7 @@ const TV=(()=>{
       <div class="stats"><div>POINT<b>${g.score}</b></div><div>TORVET<b>${g.torvet?'OVERSVØMMET':'TØRT'}</b></div><div>STOPPET<b>${g.stopped} / ${g.stopped+g.arrived}</b></div></div>
       <p class="muted">Du sikrede: ${[...g.sec].map(k=>GATES[k].n).join(', ')||'ingenting'}. Åbne: ${open.join(', ')}.</p>
       ${qual?`<div class="row"><label for="nm">NY REKORD! Dine initialer:</label><input type="text" id="nm" maxlength="3" autocomplete="off" value="AAA"><button class="btn alt" type="button" id="saveName">GEM</button></div>`:''}
-      <div class="card"><h3>VIDENSKORT · DET HER KAN DU TAGE MED</h3><ul>${lessons().map(l=>`<li>${l}</li>`).join('')}</ul>
-        <p>Mere viden fra kommuner, forsyninger og rådgivere: <a href="https://www.dnnk.dk/vidensbank/" target="_blank" rel="noopener">DNNK's vidensbank</a></p></div>
+      <div class="card"><h3>VIDENSKORT · DET HER KAN DU TAGE MED</h3><ul>${lessons().map(l=>`<li>${l}</li>`).join('')}</ul></div>
       <h3>DEL DIN SCORE</h3><textarea id="share" readonly>${esc(share)}</textarea>
       <div class="row"><button class="btn alt" type="button" id="copy">KOPIÉR TEKST</button><button class="btn alt" type="button" id="menu">MENU</button><button class="btn big" type="button" id="again">SPIL IGEN</button></div>
       <h3>REKORDER PÅ DENNE ENHED</h3><div id="hsBox">${hsHtml(HSKEY,'stoppet')}</div>`;
