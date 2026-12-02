@@ -292,14 +292,14 @@ function renderTitle(){
   panel.innerHTML=`
     <h2>VÆLG BANE</h2>
     <div class="levels">
-      <button class="lvl" type="button" data-bane="regnvej"><span class="lv">BANE 1</span><b>REGNVEJ</b>
-        <span>Et år i grundejerforeningen på 30 sekunder. Find årsagen til vandet i kælderen, og vælg den rigtige løsning.</span></button>
-      <button class="lvl" type="button" data-bane="torvet"><span class="lv">BANE 2</span><b>TORVET</b>
+      <button class="lvl" type="button" data-bane="torvet"><span class="lv">BANE 1</span><b>TORVET</b>
         <span>Vandet løber mod torvet fra fem steder. Sikr tre - og stop resten med sandsække.</span></button>
+      <button class="lvl" type="button" data-bane="regnvej"><span class="lv">BANE 2</span><b>REGNVEJ</b>
+        <span>Et år i grundejerforeningen på 30 sekunder. Find årsagen til vandet i kælderen, og vælg den rigtige løsning.</span></button>
       <div class="lvl locked"><span class="lv">BANE 3</span><b>HAVNEN</b><span>Regn og høj vandstand på samme tid. Kommer snart.</span></div>
     </div>
     <h3>REKORDER PÅ DENNE ENHED</h3>
-    <div class="hsgrid"><div><p class="q">REGNVEJ</p>${hsHtml()}</div><div><p class="q">TORVET</p>${hsHtml('skybrud-hs-torvet3','stoppet')}</div></div>`;
+    <div class="hsgrid"><div><p class="q">TORVET</p>${hsHtml('skybrud-hs-torvet3','stoppet')}</div><div><p class="q">REGNVEJ</p>${hsHtml()}</div></div>`;
 }
 function renderIdle(){
   const n=G.houses.filter(h=>h.ev).length;
@@ -334,7 +334,7 @@ function renderOver(){
   if(!keys.length){keys=pick(CAUSE_ORDER,2);if(g.saved)title='DERFOR VIRKEDE DET'}
   const lessons=keys.slice(0,3).map(k=>`<li>${k==='season'?SEASON_LESSON:CAUSES[k].lesson}</li>`).join('');
   const hs=hsLoad();const qualifies=g.score>0&&(hs.length<5||g.score>hs[hs.length-1].s);
-  const share=`Jeg reddede ${g.saved} kældre på Regnvej i SKYBRUD! og fik ${g.score} point. Kan du slå mig? Et lille retrospil om klimatilpasning fra DNNK. #klimatilpasning #skybrud`;
+  const share=`Jeg reddede ${g.saved} kældre på Regnvej i SKYBRUD! og fik ${g.score} point. Kan du slå mig? Et lille retrospil om klimatilpasning fra DNNK: https://klimatilpasning.github.io/skybrud/`;
   panel.innerHTML=`
     <h2>ÅRET ER GÅET</h2>
     <p>${verdict}</p>
@@ -677,7 +677,7 @@ const TV=(()=>{
       !g.torvet?'Torvet klarede den - lige akkurat.':
       GK.some(k=>GATES[k].size==='STOR'&&!g.sec.has(k))?'Torvet blev oversvømmet. En af de store vandveje stod åben.':'Torvet blev oversvømmet. Planen var god - vandet kom bare hurtigere end sandsækkene.';
     const hs=hsLoad(HSKEY);const qual=g.score>0&&(hs.length<5||g.score>hs[hs.length-1].s);
-    const share=`Jeg stoppede vandet ${g.stopped} gange og ${g.torvet?'kæmpede for':'reddede'} torvet i SKYBRUD! - ${g.score} point. Kan du gøre det bedre? Et lille retrospil om klimatilpasning fra DNNK. #klimatilpasning #skybrud`;
+    const share=`Jeg stoppede vandet ${g.stopped} gange og ${g.torvet?'kæmpede for':'reddede'} torvet i SKYBRUD! - ${g.score} point. Kan du gøre det bedre? Et lille retrospil om klimatilpasning fra DNNK: https://klimatilpasning.github.io/skybrud/`;
     panel.innerHTML=`<h2>SKYBRUDDET ER OVRE</h2><p>${verdict}</p>
       <div class="stats"><div>POINT<b>${g.score}</b></div><div>TORVET<b>${g.torvet?'OVERSVØMMET':'TØRT'}</b></div><div>STOPPET<b>${g.stopped} / ${g.stopped+g.arrived}</b></div></div>
       <p class="muted">Du sikrede: ${[...g.sec].map(k=>GATES[k].n).join(', ')||'ingenting'}. Åbne: ${open.join(', ')}.</p>
