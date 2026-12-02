@@ -295,11 +295,11 @@ function renderTitle(){
       <button class="lvl" type="button" data-bane="regnvej"><span class="lv">BANE 1</span><b>REGNVEJ</b>
         <span>Et år i grundejerforeningen på 30 sekunder. Find årsagen til vandet i kælderen, og vælg den rigtige løsning.</span></button>
       <button class="lvl" type="button" data-bane="torvet"><span class="lv">BANE 2</span><b>TORVET</b>
-        <span>10 sekunder til at vælge vandveje. Så løber vandet ind mod torvet - stop det med sandsække.</span></button>
+        <span>Vandet løber mod torvet fra fem steder. Sikr tre - og stop resten med sandsække.</span></button>
       <div class="lvl locked"><span class="lv">BANE 3</span><b>HAVNEN</b><span>Regn og høj vandstand på samme tid. Kommer snart.</span></div>
     </div>
     <h3>REKORDER PÅ DENNE ENHED</h3>
-    <div class="hsgrid"><div><p class="q">REGNVEJ</p>${hsHtml()}</div><div><p class="q">TORVET</p>${hsHtml('skybrud-hs-torvet2','tørre huse')}</div></div>`;
+    <div class="hsgrid"><div><p class="q">REGNVEJ</p>${hsHtml()}</div><div><p class="q">TORVET</p>${hsHtml('skybrud-hs-torvet3','stoppet')}</div></div>`;
 }
 function renderIdle(){
   const n=G.houses.filter(h=>h.ev).length;
@@ -542,93 +542,71 @@ function draw(){
 
 /* ================= BANE 2: TORVET ================= */
 const TV=(()=>{
-  const BUDGET=7,PLAN=10,STORM=28,AFTER=3,HSKEY='skybrud-hs-torvet2';
-  const MEAS={
-    sv:{n:'Skybrudsvej i Havnegade',cost:3,d:'Leder vandet fra torvet ud i havnen.'},
-    mg:{n:'Magasin under torvet',cost:3,d:'Torvet kan rumme dobbelt så meget.'},
-    pk:{n:'Park, der må oversvømmes',cost:2,d:'Fanger vandet fra parken og noget af Nordbyens.'},
-    ba:{n:'Bassin på boldbanen',cost:2,d:'Tager vand, der løber mod det lave kvarter.'},
-    ks:{n:'Hævede kantsten i Kvartersgade',cost:1,d:'Holder vandet ude af det lave kvarter.'},
-    vb:{n:'Vejbede i hele byen',cost:1,d:'Bremser vandet lidt overalt.'}
+  const PLAN=10,STORM=30,HALF=15,AFTER=3,PICK=3,HSKEY='skybrud-hs-torvet3';
+  // fem steder, hvor vandet kan løbe ind mod torvet (torvet er byens lavpunkt)
+  const GATES={
+    N:{n:'Nordbyen',size:'STOR',w:1.5,sol:'Skybrudsvej til havnen',d:'Leder Nordbyens vand uden om torvet.',
+       gx:150,gy:8,x1:[130,190],y1:[2,4],x2:[134,186],y2:[58,60]},
+    P:{n:'Parken',size:'MELLEM',w:1.0,sol:'Park, der må oversvømmes',d:'Parken holder på vandet.',
+       gx:254,gy:24,x1:[244,300],y1:[10,40],x2:[202,203],y2:[62,80]},
+    V:{n:'Skolevej',size:'MELLEM',w:.9,sol:'Hævede kantsten på Skolevej',d:'Styrer vandet uden om torvet.',
+       gx:4,gy:104,x1:[2,4],y1:[106,112],x2:[117,118],y2:[78,96]},
+    K:{n:'Lavt kvarter',size:'LILLE',w:.6,sol:'Regnbede i kvarteret',d:'Tager vandet, hvor det falder.',
+       gx:124,gy:160,x1:[130,150],y1:[176,178],x2:[140,170],y2:[99,100]},
+    B:{n:'Boldbanen',size:'STOR',w:1.3,sol:'Bassin på boldbanen',d:'Boldbanen bliver et bassin, når det regner.',
+       gx:198,gy:118,x1:[190,234],y1:[150,170],x2:[170,198],y2:[99,100]}
   };
-  const ORDER=['sv','mg','pk','ba','ks','vb'];
+  const GK=['N','P','V','K','B'];
   const R={N:[0,0,222,46],P:[228,4,88,46],T:[118,58,84,42],S:[6,56,90,46],K:[6,116,152,62],B:[174,122,64,54],H:[246,114,74,66]};
-  const SLOT={mg:R.T,pk:R.P,ba:R.B,sv:[202,70,118,18],ks:[148,100,24,16]};
   const KH=[[12,122],[60,122],[108,122],[12,150],[60,150],[108,150]];
   const KCOL=[['#e8d8b0','#b5483b'],['#c9e0f0','#3b5bb5'],['#f0c9b5','#7a4a2a'],['#d6e8c0','#8a3b3b'],['#e8c9e0','#4a7a3b'],['#f3e3a1','#7a3b6a']];
   const api={paused:false};
   let S=null;const drops=[];
-  const spent=()=>S?[...S.built].reduce((a,k)=>a+MEAS[k].cost,0):0;
-  const dryCount=()=>S?S.kfl.filter(x=>!x).length:6;
-  const inR=(r,x,y)=>x>=r[0]&&x<=r[0]+r[2]&&y>=r[1]&&y<=r[1]+r[3];
   const rnd=(a,b)=>a+Math.random()*(b-a);
+  const picked=()=>S?S.sec.size:0;
 
   api.reset=()=>{S=null};
   api.start=()=>{
     mode='torvet';G=null;audioInit();if(AC&&AC.state==='suspended')AC.resume();
-    S={phase:'plan',t:0,built:new Set(),streams:[],bags:[],lvl:0,torvet:false,kfl:[false,false,false,false,false,false],
-       schoolHits:0,school:false,pops:[],stopped:0,arrived:0,acc:{A:0,B:0,C:0},park:0,basin:0,harbor:0,score:0,timeBonus:0,lastSec:-1};
-    setHud('POINT','BUDGET','FASE','TØRRE HUSE');banner('PLANLÆG!');sfx.win();render();
+    S={phase:'plan',t:0,sec:new Set(),streams:[],bags:[],pops:[],acc:{N:0,P:0,V:0,K:0,B:0},lvl:0,torvet:false,
+       stopped:0,arrived:0,fromSec:0,score:0,timeBonus:0,lastSec:-1,overflowSaid:false};
+    setHud('POINT','SIKRET','FASE','TORVET');banner('VÆLG 3 STEDER!');sfx.win();render();
   };
   function toggle(k){
     if(!S||S.phase!=='plan')return;
-    if(S.built.has(k)){S.built.delete(k);sfx.blip()}
-    else if(spent()+MEAS[k].cost<=BUDGET){S.built.add(k);sfx.good()}
-    else{sfx.bad();toast('Ikke nok byggepoint. Fjern noget andet først.','bad');return}
+    if(S.sec.has(k)){S.sec.delete(k);sfx.blip()}
+    else if(S.sec.size<PICK){S.sec.add(k);sfx.good()}
+    else{sfx.bad();toast('Du kan kun sikre 3 steder. Fravælg et først.','bad');return}
+    if(S.sec.size===PICK){S.timeBonus=Math.round(Math.max(0,PLAN-S.t)*30);storm();return}
     render();
   }
   function storm(){S.phase='storm';S.t=0;banner('VANDET KOMMER!');sfx.thunder();if(!reduce)shake=.5;render()}
-  function go(){if(S.phase!=='plan')return;S.timeBonus=Math.round(Math.max(0,PLAN-S.t)*30);storm()}
-
-  /* vandstrømme: kører fra et startpunkt mod et mål. Tryk på hovedet = sandsæk */
-  function travel(){const age=S.t/STORM;return(3.2-1.5*age)*(S.built.has('vb')?1.2:1)}
-  function addStream(kind){
-    const b=S.built;let x1,y1,x2,y2,tgt;
-    if(kind==='N'){x1=rnd(30,210);y1=2;x2=rnd(126,194);y2=60;tgt='T'}
-    else if(kind==='P'){x1=rnd(240,310);y1=rnd(8,40);x2=203;y2=rnd(62,96);tgt='T'}
-    else if(kind==='S'){x1=rnd(8,90);y1=2;x2=rnd(16,80);y2=58;tgt='S'}
-    else{ // overløb fra torvet
-      if(b.has('ks')){x1=118;y1=rnd(64,96);x2=94;y2=rnd(66,96);tgt='S'}
-      else{const open=KH.map((p,i)=>i).filter(i=>!S.kfl[i]);if(!open.length)return;
-        const i=open[Math.floor(Math.random()*open.length)];x1=rnd(128,192);y1=99;x2=KH[i][0]+18;y2=KH[i][1]+8;tgt=i}
-    }
-    S.streams.push({x1,y1,x2,y2,tgt,p:0,dur:travel()*(kind==='C'?.8:1),stop:-1,seed:Math.random()*9});
-    if(!b.has('mg')&&!b.has('sv')&&kind==='C'&&Math.random()<.3)sfx.blip();
-  }
   function pop(x,y,txt){S.pops.push({x,y,txt,t:0})}
+  function addStream(k,over){
+    const g=GATES[k],age=S.t/STORM;
+    S.streams.push({k,over,x1:rnd(...g.x1),y1:rnd(...g.y1),x2:rnd(...g.x2),y2:rnd(...g.y2),p:0,dur:3.4-1.5*age,stop:-1,seed:Math.random()*9});
+  }
   function headOf(s){const p=s.stop>=0?s.stop:s.p;return[s.x1+(s.x2-s.x1)*p,s.y1+(s.y2-s.y1)*p]}
   function arrive(s){
-    S.arrived++;
-    if(s.tgt==='T'){
-      S.lvl+=S.built.has('mg')?11:22;
-      if(!S.torvet&&S.lvl>=100){S.torvet=true;S.lvl=100;sfx.blub();if(!reduce)shake=.5;pop(160,70,'TORVET ER FULDT!')}
-      else sfx.blub();
-      S.lvl=Math.min(100,S.lvl);
-    }else if(s.tgt==='S'){
-      if(S.school)return;
-      if(++S.schoolHits>=2){S.school=true;sfx.blub();if(!reduce)shake=.4;pop(50,70,'BLUB! SKOLEN')}
-      else{sfx.bad();pop(50,70,'PAS PÅ SKOLEN!')}
-    }else if(!S.kfl[s.tgt]){S.kfl[s.tgt]=true;sfx.blub();if(!reduce)shake=.3;pop(KH[s.tgt][0]+18,KH[s.tgt][1]-4,'BLUB!')}
+    S.arrived++;if(s.over)S.fromSec++;
+    const [hx,hy]=headOf(s);if(!S.torvet&&S.pops.length<2)pop(hx,hy-8,'PLASK!');
+    S.lvl=Math.min(100,S.lvl+8);sfx.blub();
+    if(!S.torvet&&S.lvl>=100){S.torvet=true;if(!reduce)shake=.5;pop(160,72,'TORVET ER OVERSVØMMET!')}
   }
   function sim(dt){
-    const b=S.built;
     if(S.phase==='storm'){
-      const age=S.t/STORM,ramp=Math.min(1,S.t/2);
-      // Nordbyen og parken skubber vand mod torvet - mere og mere
-      const base=(.9+2.4*age)*ramp;
-      S.acc.A+=base*(b.has("pk")?.6:1)*dt;
-      while(S.acc.A>=1){S.acc.A-=1;addStream(!b.has('pk')&&Math.random()<.35?'P':'N')}
-      if(b.has('pk'))S.park=Math.min(1,S.park+dt/STORM);
-      // skolen får sit eget vand fra Nordbyen
-      S.acc.B+=(.12+.18*age)*ramp*dt;while(S.acc.B>=1){S.acc.B-=1;addStream('S')}
-      // fuldt torv løber over mod kvarteret (eller skolen med kantsten)
-      const over=Math.max(0,(S.lvl-35)/65)*1.5*(b.has('ba')&&!b.has('ks')?.45:1);
-      S.acc.C+=over*dt;while(S.acc.C>=1){S.acc.C-=1;addStream('C')}
-      if(b.has('ba')&&over>0)S.basin=Math.min(1,S.basin+dt*.06);
+      const age=S.t/STORM,ramp=Math.min(1,S.t/1.5),late=S.t>=HALF;
+      if(late&&!S.overflowSaid){S.overflowSaid=true;banner('DET LØBER OVER!');sfx.thunder();if(!reduce)shake=.5;
+        GK.forEach(k=>{if(S.sec.has(k))pop(GATES[k].gx+30,GATES[k].gy+14,'LØBER OVER!')})}
+      GK.forEach(k=>{
+        const g=GATES[k],secured=S.sec.has(k);
+        let r=0;
+        if(!secured)r=(.32+.5*age)*g.w*ramp;
+        else if(late)r=(.16+.36*(S.t-HALF)/HALF)*g.w;
+        S.acc[k]+=r*dt;while(S.acc[k]>=1){S.acc[k]-=1;addStream(k,secured)}
+      });
     }
-    // torvet tømmes: lidt i kloakken, meget ad skybrudsvejen
-    const drain=(S.phase==='storm'&&S.t<5?1.5:.4)+(b.has("sv")?9:0);
-    const d=Math.min(S.lvl,drain*dt);S.lvl-=d;if(b.has('sv'))S.harbor+=d;
+    S.lvl=Math.max(0,S.lvl-(S.torvet?0:1.1)*dt);
     for(let j=S.streams.length-1;j>=0;j--){
       const s=S.streams[j];
       if(s.stop>=0){s.fade=(s.fade||0)+dt;if(s.fade>1.2)S.streams.splice(j,1);continue}
@@ -638,7 +616,7 @@ const TV=(()=>{
   }
   function finish(){
     S.phase='over';S.streams=[];
-    S.score=dryCount()*300+(S.school?0:500)+(S.torvet?0:800)+S.stopped*10+S.timeBonus;
+    S.score=S.stopped*10+(S.torvet?0:1000)+Math.round((100-S.lvl)*15)+S.timeBonus;
     sfx.over();banner('SKYBRUDDET ER OVRE');render();
   }
   api.update=dt=>{
@@ -648,6 +626,7 @@ const TV=(()=>{
     if(drops.length>n)drops.length=n;
     drops.forEach(d=>{d.y+=d.v*dt;d.x-=d.v*.25*dt;if(d.y>H||d.x<-4){d.y=-6;d.x=Math.random()*(W+40)}});
     if(flash>0)flash-=dt;if(shake>0)shake-=dt;
+    S.pops=S.pops.filter(p=>(p.t+=dt)<1.4);
     if(S.phase==='over')return;
     S.t+=dt;
     if(S.phase==='plan'){
@@ -665,77 +644,73 @@ const TV=(()=>{
     if(!S||(S.phase!=='storm'&&S.phase!=='after'))return;
     const m=$('#tvLvl');if(m){m.style.width=S.lvl.toFixed(1)+'%';m.parentNode.classList.toggle('hot',S.lvl>70)}
     const a=$('#tvStop');if(a)a.textContent=S.stopped;
-    const sc=$('#tvSchool');if(sc)sc.textContent=S.school?'VÅD':S.schoolHits?'1 TRÆF':'TØR';
-    const h=$('#tvHouses');if(h)h.textContent=dryCount()+' / 6';
+    const b=$('#tvIn');if(b)b.textContent=S.arrived;
+    const h=$('#tvHint');if(h&&S.phase==='storm')h.innerHTML=S.t<HALF?'Vandet kommer fra de steder, du <b>ikke</b> sikrede. Tryk på vandet!':'Nu løber dine løsninger over. <b>Vand fra alle sider!</b>';
   }
   function lessons(){
-    const b=S.built,L=[];
-    if(b.has('ks')&&S.school)L.push('Hævede kantsten flytter vandet. Uden et sted at lede det hen, flytter du bare problemet - her til skolen.');
-    if(!b.has('sv'))L.push('Ved skybrud er den primære løsning at transportere vandet derhen, hvor det gør mindst skade - fx ad en skybrudsvej til havnen.');
-    if(b.has('mg')&&!b.has('sv'))L.push('Et magasin under pladsen rummer meget, men et stort skybrud kan være større. Kombinér magasin og transport.');
-    if(!b.has('pk')&&!b.has('ba'))L.push('Plads er guld. Parker og boldbaner kan rumme store mængder vand, når de er lavet til det.');
-    if(S.torvet)L.push('Når torvet er fuldt, løber vandet videre mod det laveste sted. Det laveste sted fylder op først.');
-    if(L.length<3)L.push('Sandsække og beredskab er det sidste lag. De virker bedst, når planen holder vandmængden nede, så der er færre steder at stoppe vandet.');
-    if(b.has('vb')&&L.length<3)L.push('Vejbede tager hverdagsregnen. Ved skybrud er effekten lille, så de skal kombineres med andre løsninger.');
+    const L=[],open=GK.filter(k=>!S.sec.has(k));
+    const big=GK.filter(k=>GATES[k].size==='STOR');
+    if(big.some(k=>!S.sec.has(k)))L.push('Prioritér de største vandveje først. Et stort opland sender mest vand mod lavpunktet.');
+    else L.push('Godt prioriteret: de største vandveje blev sikret først.');
+    L.push('Selv gode løsninger har en grænse. Ved et meget stort skybrud løber de over, og så er beredskabet det sidste lag.');
+    if(S.sec.has('V'))L.push('Hævede kantsten styrer vandet, men det skal have et sted at løbe hen - ellers flytter du bare problemet.');
+    else if(S.sec.has('N'))L.push('Ved skybrud er den primære løsning at transportere vandet derhen, hvor det gør mindst skade - fx ad en skybrudsvej til havnen.');
+    else L.push('Plads er guld. Parker og boldbaner kan rumme store mængder vand, når de er lavet til det.');
     return L.slice(0,3);
   }
   function render(){
     if(!S)return;
     if(S.phase==='plan'){
-      panel.innerHTML=`<h2>PLANLÆG · SKYBRUDDET RAMMER OM <span id="tvCount">${Math.max(0,Math.ceil(PLAN-S.t))}</span> SEK</h2>
-        <p>Vælg vandveje for <b>${BUDGET}</b> byggepoint (brugt: <b>${spent()}</b>). Gule prikker viser, hvor vandet løber.</p>
-        <div class="opts wide">${ORDER.map(k=>`<button class="btn mbtn${S.built.has(k)?' on':''}" type="button" data-m="${k}" aria-pressed="${S.built.has(k)}"><span class="k">${MEAS[k].cost} PT${S.built.has(k)?' · BYGGET':''}</span>${MEAS[k].n}<small>${MEAS[k].d}</small></button>`).join('')}</div>
-        <button class="btn big" type="button" id="go">LAD DET REGNE!</button>
-        <p class="muted">Bagefter løber vandet ind mod byen. Tryk på vandet for at lægge sandsække. Starter du før tid, giver hvert sekund 30 bonuspoint.</p>`;
+      panel.innerHTML=`<h2>VÆLG 3 AF 5 · SKYBRUDDET RAMMER OM <span id="tvCount">${Math.max(0,Math.ceil(PLAN-S.t))}</span> SEK</h2>
+        <p>Vandet løber mod torvet fra fem steder. Du kan kun sikre <b>tre</b>. Hvilke er vigtigst? (valgt: <b>${picked()}</b>)</p>
+        <div class="opts wide">${GK.map(k=>{const g=GATES[k],on=S.sec.has(k);return`<button class="btn mbtn${on?' on':''}" type="button" data-m="${k}" aria-pressed="${on}"><span class="k">${g.n.toUpperCase()} · ${g.size} VANDVEJ${on?' · SIKRET':''}</span>${g.sol}<small>${g.d}</small></button>`}).join('')}</div>
+        <p class="muted">Når du har valgt tre, kommer vandet. Hvert sekund, du sparer, giver 30 bonuspoint. Du kan også trykke på stederne på kortet.</p>`;
     }else if(S.phase==='storm'||S.phase==='after'){
       panel.innerHTML=`<h2>${S.phase==='storm'?'VANDET KOMMER!':'DET STILNER AF...'}</h2>
-        <p><b>TRYK PÅ VANDET</b>, før det når frem. Hvert tryk lægger en sandsæk.</p>
+        <p id="tvHint"><b>TRYK PÅ VANDET</b>, før det når torvet.</p>
         <div class="zmeters"><div class="zrow"><span>Vand på torvet</span><div class="meter"><i id="tvLvl"></i></div></div></div>
-        <div class="stats"><div>STOPPET<b id="tvStop">${S.stopped}</b></div><div>SKOLEN<b id="tvSchool">TØR</b></div><div>TØRRE HUSE<b id="tvHouses">${dryCount()} / 6</b></div></div>`;
+        <div class="stats"><div>STOPPET<b id="tvStop">${S.stopped}</b></div><div>NÅEDE TORVET<b id="tvIn">${S.arrived}</b></div></div>`;
       updateLive();
     }else renderOver();
   }
   api.render=render;
   function renderOver(){
-    const dry=dryCount(),g=S;
-    const verdict=dry===6&&!g.school&&!g.torvet?'PERFEKT! Hele byen er tør. Vandet fik en vej, og du var hurtig med sandsækkene.':
-      g.school&&g.built.has('ks')?'Kvarteret blev skånet - men vandet fandt vej til skolen.':
-      g.torvet&&!g.built.has('sv')?'Torvet løb fuldt. Vandet manglede en vej væk.':
-      dry>=4&&!g.school?'Godt kæmpet. Et par kældre fik vand.':'Byen fik våde fødder. Prøv en anden plan - eller hurtigere fingre.';
+    const g=S,open=GK.filter(k=>!g.sec.has(k)).map(k=>GATES[k].n);
+    const verdict=!g.torvet&&g.lvl<30?'PERFEKT! Torvet er næsten tørt. God prioritering og hurtige sandsække.':
+      !g.torvet?'Torvet klarede den - lige akkurat.':
+      GK.some(k=>GATES[k].size==='STOR'&&!g.sec.has(k))?'Torvet blev oversvømmet. En af de store vandveje stod åben.':'Torvet blev oversvømmet. Planen var god - vandet kom bare hurtigere end sandsækkene.';
     const hs=hsLoad(HSKEY);const qual=g.score>0&&(hs.length<5||g.score>hs[hs.length-1].s);
-    const built=[...g.built].map(k=>MEAS[k].n).join(', ')||'ingenting';
-    const share=`Jeg stoppede vandet ${g.stopped} gange og holdt ${dry} af 6 huse${g.school?'':' og skolen'} tørre på Torvet i SKYBRUD! - ${g.score} point. Kan du gøre det bedre? Et lille retrospil om klimatilpasning fra DNNK. #klimatilpasning #skybrud`;
+    const share=`Jeg stoppede vandet ${g.stopped} gange og ${g.torvet?'kæmpede for':'reddede'} torvet i SKYBRUD! - ${g.score} point. Kan du gøre det bedre? Et lille retrospil om klimatilpasning fra DNNK. #klimatilpasning #skybrud`;
     panel.innerHTML=`<h2>SKYBRUDDET ER OVRE</h2><p>${verdict}</p>
-      <div class="stats"><div>POINT<b>${g.score}</b></div><div>TØRRE HUSE<b>${dry} / 6</b></div><div>SKOLEN<b>${g.school?'VÅD':'TØR'}</b></div><div>TORVET<b>${g.torvet?'OVERSVØMMET':'KLARET'}</b></div><div>STOPPET<b>${g.stopped} / ${g.stopped+g.arrived}</b></div></div>
-      <p class="muted">Din plan: ${built}.</p>
+      <div class="stats"><div>POINT<b>${g.score}</b></div><div>TORVET<b>${g.torvet?'OVERSVØMMET':'TØRT'}</b></div><div>STOPPET<b>${g.stopped} / ${g.stopped+g.arrived}</b></div></div>
+      <p class="muted">Du sikrede: ${[...g.sec].map(k=>GATES[k].n).join(', ')||'ingenting'}. Åbne: ${open.join(', ')}.</p>
       ${qual?`<div class="row"><label for="nm">NY REKORD! Dine initialer:</label><input type="text" id="nm" maxlength="3" autocomplete="off" value="AAA"><button class="btn alt" type="button" id="saveName">GEM</button></div>`:''}
       <div class="card"><h3>VIDENSKORT · DET HER KAN DU TAGE MED</h3><ul>${lessons().map(l=>`<li>${l}</li>`).join('')}</ul>
         <p>Mere viden fra kommuner, forsyninger og rådgivere: <a href="https://www.dnnk.dk/vidensbank/" target="_blank" rel="noopener">DNNK's vidensbank</a></p></div>
       <h3>DEL DIN SCORE</h3><textarea id="share" readonly>${esc(share)}</textarea>
       <div class="row"><button class="btn alt" type="button" id="copy">KOPIÉR TEKST</button><button class="btn alt" type="button" id="menu">MENU</button><button class="btn big" type="button" id="again">SPIL IGEN</button></div>
-      <h3>REKORDER PÅ DENNE ENHED</h3><div id="hsBox">${hsHtml(HSKEY,'tørre huse')}</div>`;
+      <h3>REKORDER PÅ DENNE ENHED</h3><div id="hsBox">${hsHtml(HSKEY,'stoppet')}</div>`;
   }
   api.saveName=()=>{
     const v=($('#nm').value||'???').toUpperCase().replace(/[^A-ZÆØÅ0-9]/g,'').slice(0,3)||'???';
-    const a=hsLoad(HSKEY);a.push({n:v,s:S.score,d:dryCount()});a.sort((p,q)=>q.s-p.s);hsSave(a.slice(0,5),HSKEY);
-    $('#saveName').closest('.row').innerHTML='<p class="okline">Rekord gemt!</p>';$('#hsBox').innerHTML=hsHtml(HSKEY,'tørre huse');
+    const a=hsLoad(HSKEY);a.push({n:v,s:S.score,d:S.stopped});a.sort((p,q)=>q.s-p.s);hsSave(a.slice(0,5),HSKEY);
+    $('#saveName').closest('.row').innerHTML='<p class="okline">Rekord gemt!</p>';$('#hsBox').innerHTML=hsHtml(HSKEY,'stoppet');
   };
   api.click=b=>{
     if(!S)return false;
     if(b.dataset.m){toggle(b.dataset.m);return true}
-    if(b.id==='go'){go();return true}
     return false;
   };
+  function gateBox(k){const g=GATES[k];return[g.gx,g.gy,60,14]}
   api.tap=(x,y)=>{
     if(!S)return;
-    if(S.phase==='plan'){for(const k of ORDER){if(SLOT[k]&&inR(SLOT[k],x,y)){toggle(k);return}}return}
+    if(S.phase==='plan'){for(const k of GK){const r=gateBox(k);if(x>=r[0]-4&&x<=r[0]+r[2]+4&&y>=r[1]-4&&y<=r[1]+r[3]+4){toggle(k);return}}return}
     if(S.phase!=='storm')return;
-    // ramt hvor som helst på strømmen; sandsækken lægges ved hovedet
     let best=null,bd=1e9;
     S.streams.forEach(s=>{if(s.stop>=0)return;
       for(let q=0;q<=1.0001;q+=.1){const pp=q*s.p,sx=s.x1+(s.x2-s.x1)*pp,sy=s.y1+(s.y2-s.y1)*pp;const d=Math.hypot(sx-x,sy-y)-q*4;if(d<bd){bd=d;best=s}}});
     if(!best||bd>16){sfx.blip();return}
-    best.stop=best.p;S.stopped++;const [hx,hy]=headOf(best);S.bags.push([hx,hy]);if(S.bags.length>80)S.bags.shift();
+    best.stop=best.p;S.stopped++;const [hx,hy]=headOf(best);S.bags.push([hx,hy]);if(S.bags.length>90)S.bags.shift();
     sfx.good();updateLive();
   };
   /* tegning */
@@ -750,8 +725,7 @@ const TV=(()=>{
     ctx.fillStyle='rgba(170,215,255,.75)';ctx.fillRect(r[0],r[1]+r[3]-h,r[2],1);
   }
   function flowDots(x1,y1,x2,y2,t,col){for(let i=0;i<5;i++){const p=(t*.8+i/5)%1;ctx.fillStyle=col;ctx.fillRect(Math.round(x1+(x2-x1)*p)-1,Math.round(y1+(y2-y1)*p)-1,3,3)}}
-  function dashRect(r,col,t){ctx.strokeStyle=col;ctx.lineWidth=1;ctx.setLineDash([3,2]);ctx.lineDashOffset=-Math.floor(t*8);ctx.strokeRect(r[0]+.5,r[1]+.5,r[2]-1,r[3]-1);ctx.setLineDash([]);ctx.lineDashOffset=0}
-  function smallHouse(x,y,i,t){
+  function smallHouse(x,y,i){
     const [wall,roof]=KCOL[i],w=36,h=16;
     ctx.fillStyle='rgba(0,0,0,.28)';ctx.fillRect(x+2,y+2,w,h);
     ctx.fillStyle=roof;for(let r=0;r<8;r++){const ins=(8-r)*2;ctx.fillRect(x-1+ins,y-8+r,w+2-ins*2,1)}
@@ -759,10 +733,6 @@ const TV=(()=>{
     ctx.fillStyle='#2a3a66';ctx.fillRect(x+4,y+4,7,6);ctx.fillRect(x+25,y+4,7,6);
     ctx.fillStyle='#9fd3ff';ctx.fillRect(x+5,y+5,3,2);ctx.fillRect(x+26,y+5,3,2);
     ctx.fillStyle='#5a3a22';ctx.fillRect(x+15,y+7,6,9);
-    if(S&&S.kfl[i]){
-      ctx.fillStyle='rgba(63,163,255,.6)';ctx.fillRect(x-2,y+4,w+4,h-2);
-      ctx.fillStyle='#fff';ctx.font='5px "Press Start 2P", monospace';ctx.textBaseline='top';ctx.fillText('BLUB',x+8,Math.round(y-15+Math.sin(t*6+i)*1.5));
-    }
   }
   function drawStream(s,t){
     const [hx,hy]=headOf(s),a=s.stop>=0?Math.max(0,1-(s.fade||0)/1.2):1;
@@ -779,74 +749,67 @@ const TV=(()=>{
     }
   }
   function bag(x,y){x=Math.round(x);y=Math.round(y);ctx.fillStyle='#b89560';ctx.fillRect(x-5,y-1,5,3);ctx.fillRect(x+1,y-1,5,3);ctx.fillRect(x-2,y-4,5,3);ctx.fillStyle='#8a6a3a';ctx.fillRect(x-5,y+2,11,1)}
+  function gate(k,t){
+    const g=GATES[k],on=S&&S.sec.has(k),[x,y,w,h]=gateBox(k);
+    const over=on&&S.phase==='storm'&&S.t>=HALF;
+    ctx.fillStyle=on?(over&&Math.floor(t*4)%2?'#7a2a3a':'#1f5a35'):'rgba(8,10,22,.85)';ctx.fillRect(x,y,w,h);
+    ctx.strokeStyle=on?(over?'#ff5470':'#5fe39a'):(S&&S.phase==='plan'?'#ffd447':'#ff5470');ctx.lineWidth=1;
+    if(S&&S.phase==='plan'&&!on){ctx.setLineDash([3,2]);ctx.lineDashOffset=-Math.floor(t*8)}
+    ctx.strokeRect(x+.5,y+.5,w-1,h-1);ctx.setLineDash([]);
+    ctx.font='5px "Press Start 2P", monospace';ctx.textBaseline='top';ctx.fillStyle='#fff';
+    ctx.fillText(g.n.toUpperCase(),x+3,y+2);
+    ctx.fillStyle=on?(over?'#ff9fb0':'#5fe39a'):(g.size==='STOR'?'#ff5470':g.size==='MELLEM'?'#ffd447':'#9fd8ff');
+    ctx.fillText(on?(over?'LØBER OVER':'SIKRET'):g.size,x+3,y+8);
+  }
   api.draw=()=>{
-    const t=performance.now()/1000,b=S?S.built:new Set();
+    const t=performance.now()/1000;
     ctx.save();
     if(shake>0)ctx.translate(Math.round((Math.random()-.5)*4),Math.round((Math.random()-.5)*4));
     ctx.fillStyle='#3f7f35';ctx.fillRect(-4,-4,W+8,H+8);
     ctx.fillStyle='#4c9140';noisePts.forEach(p=>ctx.fillRect(p[0],p[1],1,1));
-    // Nordbyen
     ctx.fillStyle='#6b6d75';ctx.fillRect(R.N[0],R.N[1],R.N[2],R.N[3]);
     let c=0;for(let x=4;x<214;x+=18)for(let y=4;y<36;y+=14){ctx.fillStyle=(c++%3===0)?'#9a4a3a':(c%3===1?'#5a6a8a':'#7a6a5a');ctx.fillRect(x,y,14,10);ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(x,y+8,14,2)}
-    // gader
     street(150,46,20,12);street(96,72,22,16);street(202,72,118,16);street(282,88,16,26);street(150,100,20,16);
     ctx.fillStyle='#e8e0a0';for(let dx=206;dx<318;dx+=12)ctx.fillRect(dx,79,6,1);
-    if(b.has('sv')){
-      ctx.fillStyle='#2b4f7a';ctx.fillRect(202,74,118,12);ctx.fillRect(284,88,12,26);
-      ctx.fillStyle='#7fc4ff';for(let dx=208;dx<278;dx+=12){ctx.fillRect(dx,78,2,1);ctx.fillRect(dx+1,79,2,1);ctx.fillRect(dx,80,2,1)}
-    }
-    // park
+    const sec=S?S.sec:new Set();
+    if(sec.has('N')){ctx.fillStyle='#2b4f7a';ctx.fillRect(202,74,118,12);ctx.fillRect(284,88,12,26);ctx.fillRect(170,46,32,10);
+      ctx.fillStyle='#7fc4ff';for(let dx=208;dx<278;dx+=12){ctx.fillRect(dx,78,2,1);ctx.fillRect(dx+1,79,2,1);ctx.fillRect(dx,80,2,1)}}
     ctx.fillStyle='#5fae4a';ctx.fillRect(R.P[0],R.P[1],R.P[2],R.P[3]);
     const pin=[R.P[0]+12,R.P[1]+10,R.P[2]-24,R.P[3]-18];
-    if(b.has('pk')){ctx.fillStyle='#4a8f3b';ctx.fillRect(...pin)}
+    if(sec.has('P')){ctx.fillStyle='#4a8f3b';ctx.fillRect(...pin)}
     [[232,8],[304,8],[232,38],[304,38],[268,6]].forEach(([x,y])=>{ctx.fillStyle='#2f6b2a';ctx.fillRect(x,y,8,8);ctx.fillStyle='#24561f';ctx.fillRect(x+2,y+6,4,2)});
-    if(b.has('pk')&&S)water(pin,S.park*.9);
-    // torvet
+    if(sec.has('P')&&S&&S.phase!=='plan')water(pin,S.phase==='storm'?Math.min(1,S.t/HALF):1);
     ctx.fillStyle='#a89c88';ctx.fillRect(R.T[0],R.T[1],R.T[2],R.T[3]);
     ctx.fillStyle='#8f8574';for(let x=R.T[0]+3;x<R.T[0]+R.T[2];x+=6)for(let y=R.T[1]+3;y<R.T[1]+R.T[3];y+=6)ctx.fillRect(x,y,1,1);
     ctx.fillStyle='#7d8aa0';ctx.fillRect(152,72,16,12);ctx.fillStyle='#7fc4ff';ctx.fillRect(155,75,10,6);
-    if(b.has('mg')){ctx.strokeStyle='#7fc4ff';ctx.lineWidth=1;ctx.setLineDash([2,2]);ctx.strokeRect(R.T[0]+4.5,R.T[1]+4.5,R.T[2]-9,R.T[3]-9);ctx.setLineDash([])}
     if(S)water(R.T,S.lvl/100);
     if(S&&S.lvl>70&&S.phase==='storm'&&Math.floor(t*5)%2===0){ctx.strokeStyle='#ff5470';ctx.lineWidth=1;ctx.strokeRect(R.T[0]+.5,R.T[1]+.5,R.T[2]-1,R.T[3]-1)}
-    // skolen
     ctx.fillStyle='#8d8d8d';ctx.fillRect(R.S[0],R.S[1],R.S[2],R.S[3]);
     ctx.fillStyle='#b05a3a';ctx.fillRect(12,60,52,34);ctx.fillStyle='#7a3a26';ctx.fillRect(12,60,52,4);
     ctx.fillStyle='#9fd3ff';for(let x=16;x<60;x+=9)for(let y=67;y<90;y+=9)ctx.fillRect(x,y,5,5);
     ctx.fillStyle='#ddd';ctx.fillRect(78,62,1,18);ctx.fillStyle='#c8102e';ctx.fillRect(79,62,9,6);ctx.fillStyle='#fff';ctx.fillRect(81,62,1,6);ctx.fillRect(79,64,9,1);
-    if(S&&S.schoolHits)water(R.S,S.school?1:.25);
-    // det lave kvarter
-    ctx.fillStyle='#356b2d';ctx.fillRect(R.K[0],R.K[1],R.K[2],R.K[3]);
-    KH.forEach((p,i)=>smallHouse(p[0],p[1],i,t));
-    // boldbanen
+    street(0,104,118,10);if(sec.has('V')){ctx.fillStyle='#e8e8e8';ctx.fillRect(0,103,118,2);ctx.fillRect(0,113,118,2)}
+    ctx.fillStyle='#356b2d';ctx.fillRect(R.K[0],R.K[1]+2,R.K[2],R.K[3]-2);
+    KH.forEach((p,i)=>smallHouse(p[0],p[1]+2,i));
+    if(sec.has('K')){ctx.fillStyle='#4a8f3b';[[50,140],[98,140],[146,140],[50,168],[98,168]].forEach(([x,y])=>ctx.fillRect(x,y,8,4))}
     ctx.fillStyle='#5fae4a';ctx.fillRect(R.B[0],R.B[1],R.B[2],R.B[3]);
     const bin=[R.B[0]+4,R.B[1]+4,R.B[2]-8,R.B[3]-8];
-    if(b.has('ba')){ctx.fillStyle='#4a8f3b';ctx.fillRect(...bin);ctx.fillStyle='#2b4f7a';ctx.fillRect(158,146,16,6)}
+    if(sec.has('B')){ctx.fillStyle='#4a8f3b';ctx.fillRect(...bin)}
     ctx.fillStyle='rgba(255,255,255,.8)';
     ctx.fillRect(R.B[0]+6,R.B[1]+6,R.B[2]-12,1);ctx.fillRect(R.B[0]+6,R.B[1]+R.B[3]-7,R.B[2]-12,1);
     ctx.fillRect(R.B[0]+6,R.B[1]+6,1,R.B[3]-12);ctx.fillRect(R.B[0]+R.B[2]-7,R.B[1]+6,1,R.B[3]-12);ctx.fillRect(R.B[0]+6,R.B[1]+R.B[3]/2,R.B[2]-12,1);
-    if(b.has('ba')&&S)water(bin,S.basin);
-    // havnen
+    if(sec.has('B')&&S&&S.phase!=='plan')water(bin,S.phase==='storm'?Math.min(1,S.t/HALF):1);
     ctx.fillStyle='#8a7a5a';ctx.fillRect(R.H[0],R.H[1],R.H[2],4);
     ctx.fillStyle='#1d5fa8';ctx.fillRect(R.H[0],R.H[1]+4,R.H[2],R.H[3]);
     ctx.fillStyle='#4f9be0';for(let wx=R.H[0];wx<W;wx+=12){ctx.fillRect(wx,R.H[1]+12+Math.round(Math.sin(t*2+wx*.3)),7,1);ctx.fillRect(wx+5,R.H[1]+34+Math.round(Math.sin(t*2+wx*.2)),7,1)}
-    // kantsten
-    if(b.has('ks')){ctx.fillStyle='#e8e8e8';ctx.fillRect(148,101,24,3);ctx.fillStyle='#9a9a9a';ctx.fillRect(148,104,24,1)}
-    // vandets vej
-    if(S&&S.phase==='plan'){
-      const g='rgba(255,212,71,.95)';
-      flowDots(160,36,160,64,t,g);if(b.has('pk'))flowDots(212,22,244,22,t,g);
-      if(b.has('sv')){flowDots(204,80,288,80,t,g);flowDots(290,82,290,120,t,g)}
-      if(b.has('ks'))flowDots(120,80,88,80,t,g);else flowDots(160,96,160,128,t,g);
-      if(b.has('ba'))flowDots(146,149,186,149,t,g);
-      ORDER.forEach(k=>{if(SLOT[k])dashRect(SLOT[k],b.has(k)?'#5fe39a':'#ffd447',t)});
-    }else if(S&&b.has('sv')&&S.lvl>1){flowDots(204,80,288,80,t,'#9fd8ff');flowDots(290,82,290,120,t,'#9fd8ff')}
-    label('NORDBYEN',4,38);label('PARK',254,42);label('TORVET',122,61);label('SKOLEN',8,58);
-    label('LAVT KVARTER',30,171);label('BOLDBANE',178,167);label('HAVN',292,170);
+    if(S&&S.phase==='plan')GK.forEach(k=>{const g=GATES[k];if(!S.sec.has(k))flowDots((g.x1[0]+g.x1[1])/2,(g.y1[0]+g.y1[1])/2,(g.x2[0]+g.x2[1])/2,(g.y2[0]+g.y2[1])/2,t,'rgba(255,212,71,.95)')});
+    if(S&&S.phase==='storm'&&sec.has('N'))flowDots(204,80,288,80,t,'#9fd8ff');
+    label('TORVET',122,61);label('SKOLEN',8,58);label('HAVN',292,170);
     drops.forEach(d=>{ctx.fillStyle='rgba(170,210,255,.75)';ctx.fillRect(Math.round(d.x),Math.round(d.y),1,d.len)});
     if(S&&S.phase==='storm'){ctx.fillStyle='rgba(10,14,40,.22)';ctx.fillRect(-4,-4,W+8,H+8)}
-    if(S){S.bags.forEach(p=>bag(p[0],p[1]));S.streams.forEach(s=>drawStream(s,t));
+    if(S){S.bags.forEach(p=>bag(p[0],p[1]));GK.forEach(k=>gate(k,t));S.streams.forEach(s=>drawStream(s,t));
       ctx.font='8px "Press Start 2P", monospace';ctx.textBaseline='top';
-      S.pops=S.pops.filter(p=>(p.t+=1/60)<1.4);S.pops.forEach(p=>{const w=ctx.measureText(p.txt).width,x=Math.round(Math.min(W-w-4,Math.max(4,p.x-w/2))),y=Math.round(p.y-p.t*10);
+      S.pops.forEach(p=>{const w=ctx.measureText(p.txt).width,x=Math.round(Math.min(W-w-4,Math.max(4,p.x-w/2))),y=Math.round(Math.max(4,p.y-p.t*10));
         ctx.fillStyle='rgba(8,10,22,.8)';ctx.fillRect(x-3,y-3,w+6,14);ctx.fillStyle='#ff5470';ctx.fillText(p.txt,x,y)})}
     if(flash>0){ctx.fillStyle='rgba(255,255,255,.45)';ctx.fillRect(-4,-4,W+8,H+8)}
     if(S&&(S.phase==='plan'||S.phase==='storm')){
@@ -857,8 +820,9 @@ const TV=(()=>{
     if(S&&S.phase==='plan')drawClock(PLAN-S.t);
     else if(S&&S.phase==='storm')drawClock(STORM-S.t);
     if(S){
-      hud.score.textContent=S.score;hud.combo.textContent=(BUDGET-spent())+' / '+BUDGET;
-      hud.month.textContent={plan:'PLANLÆG',storm:'SKYBRUD',after:'EFTER',over:'SLUT'}[S.phase];hud.cellar.textContent=dryCount()+' / 6';
+      hud.score.textContent=S.score;hud.combo.textContent=S.sec.size+' / '+PICK;
+      hud.month.textContent={plan:'VÆLG',storm:S.t<HALF?'SKYBRUD':'OVERLØB!',after:'EFTER',over:'SLUT'}[S.phase];
+      hud.cellar.textContent=S.torvet?'VÅDT':Math.round(S.lvl)+'%';
     }
   };
   return api;
