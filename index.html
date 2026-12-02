@@ -475,7 +475,7 @@ function drawClock(left){
   ctx.fillText(txt,x+(bw-ctx.measureText(txt).width)/2,y+4);
 }
 function endGame(){
-  showFact(['lukke','draen','naboer','tag','tonde']);
+  showFact(['lukke','draen','naboer','tag','tonde','tobrud','efteraar','storm','sommer']);
   G.running=false;G.sel=-1;sfx.over();banner('ÅRET ER GÅET');renderPanel();
 }
 const MONTH_BANNER={1:'TØVEJR PÅ VEJ',5:'SKYBRUDSSÆSON!',9:'EFTERÅRSREGN',10:'STORMVARSEL!'};
@@ -484,7 +484,7 @@ function update(dt){
   G.t+=dt;
   if(G.t>=G.dur){endGame();return}
   const m=curMonth();
-  if(m!==G.lastMonth){if(G.lastMonth>=0&&MONTH_BANNER[m]){banner(MONTH_BANNER[m]);showFact({1:'tobrud',5:['kloak','sommer'],9:'efteraar',10:'storm'}[m]);if(m===5&&!reduce)shake=.4}G.lastMonth=m}
+  if(m!==G.lastMonth){if(G.lastMonth>=0&&MONTH_BANNER[m]){banner(MONTH_BANNER[m]);if(m===5&&!reduce)shake=.4}G.lastMonth=m}
   G.nextSpawn-=dt;
   if(G.nextSpawn<=0){spawn();G.nextSpawn=SPAWN[m]*.55*(.8+Math.random()*.4)}
   G.houses.forEach((h,i)=>{
@@ -611,7 +611,7 @@ const TV=(()=>{
     mode='torvet';G=null;audioInit();if(AC&&AC.state==='suspended')AC.resume();
     S={phase:'plan',t:0,sec:new Set(),streams:[],bags:[],pops:[],acc:{N:0,P:0,V:0,K:0,B:0},lvl:0,torvet:false,
        stopped:0,arrived:0,fromSec:0,score:0,timeBonus:0,lastSec:-1,overflowSaid:false};
-    showFact(['transport','vej','kantsten','lavning','kant']);setHud('POINT','SIKRET','FASE','TORVET');banner('TRYK PÅ 3 VANDVEJE!');sfx.win();render();
+    hideFact();setHud('POINT','SIKRET','FASE','TORVET');banner('TRYK PÅ 3 VANDVEJE!');sfx.win();render();
   };
   function toggle(k){
     if(!S||S.phase!=='plan')return;
@@ -655,7 +655,7 @@ const TV=(()=>{
     }
   }
   function finish(){
-    S.phase='over';S.streams=[];showFact(['uacceptabel','naboer','kloak']);
+    S.phase='over';S.streams=[];showFact(['uacceptabel','naboer','kloak','transport','vej','kantsten','lavning','kant']);
     S.score=S.stopped*10+(S.torvet?0:1000)+Math.round((100-S.lvl)*15)+S.timeBonus;
     sfx.over();banner('SKYBRUDDET ER OVRE');render();
   }
