@@ -284,6 +284,9 @@ function hsHtml(key='skybrud-hs',unit='tørre'){
   const a=hsLoad(key);if(!a.length)return'<p class="muted">Ingen rekorder endnu. Bliv den første!</p>';
   return'<ol class="hs">'+a.map(r=>`<li>${esc(r.n)} · ${r.s} point · ${r.d} ${unit}</li>`).join('')+'</ol>';
 }
+let unlocked2=false;
+try{unlocked2=localStorage.getItem('skybrud-bane2')==='1'}catch(e){}
+function unlockBane2(){const was=unlocked2;unlocked2=true;try{localStorage.setItem('skybrud-bane2','1')}catch(e){}return!was}
 function setHud(a,b,c,d){$('#l1').textContent=a;$('#l2').textContent=b;$('#l3').textContent=c;$('#l4').textContent=d}
 
 /* ---------- Paneler ---------- */
@@ -294,8 +297,9 @@ function renderTitle(){
     <div class="levels">
       <button class="lvl" type="button" data-bane="torvet"><span class="lv">BANE 1</span><b>TORVET</b>
         <span>Vandet løber mod torvet fra fem steder. Sikr tre - og stop resten med sandsække.</span></button>
-      <button class="lvl" type="button" data-bane="regnvej"><span class="lv">BANE 2</span><b>REGNVEJ</b>
-        <span>Et år i grundejerforeningen på 30 sekunder. Find årsagen til vandet i kælderen, og vælg den rigtige løsning.</span></button>
+      ${unlocked2?`<button class="lvl" type="button" data-bane="regnvej"><span class="lv">BANE 2</span><b>REGNVEJ</b>
+        <span>Et år i grundejerforeningen på 30 sekunder. Find årsagen til vandet i kælderen, og vælg den rigtige løsning.</span></button>`:
+        `<div class="lvl locked"><span class="lv">BANE 2 · LÅST</span><b>REGNVEJ</b><span>Spil Torvet én gang for at låse op.</span></div>`}
       <div class="lvl locked"><span class="lv">BANE 3</span><b>HAVNEN</b><span>Regn og høj vandstand på samme tid. Kommer snart.</span></div>
     </div>
     <h3>REKORDER PÅ DENNE ENHED</h3>
@@ -615,7 +619,8 @@ const TV=(()=>{
   }
   function finish(){
     S.phase='over';S.streams=[];    S.score=S.stopped*10+(S.torvet?0:1000)+Math.round((100-S.lvl)*15)+S.timeBonus;
-    sfx.over();banner('SKYBRUDDET ER OVRE');render();
+    S.newUnlock=unlockBane2();
+    sfx.over();banner(S.newUnlock?'BANE 2 LÅST OP!':'SKYBRUDDET ER OVRE');render();
   }
   api.update=dt=>{
     if(!S)return;
@@ -679,6 +684,7 @@ const TV=(()=>{
     const hs=hsLoad(HSKEY);const qual=g.score>0&&(hs.length<5||g.score>hs[hs.length-1].s);
     const share=`Jeg stoppede vandet ${g.stopped} gange og ${g.torvet?'kæmpede for':'reddede'} torvet i SKYBRUD! - ${g.score} point. Kan du gøre det bedre? Et lille retrospil om klimatilpasning fra DNNK: https://klimatilpasning.github.io/skybrud/`;
     panel.innerHTML=`<h2>SKYBRUDDET ER OVRE</h2><p>${verdict}</p>
+      ${g.newUnlock?`<button class="lvl" type="button" data-bane="regnvej"><span class="lv">NY BANE LÅST OP!</span><b>BANE 2: REGNVEJ</b><span>Et år i grundejerforeningen på 30 sekunder. Tryk for at spille.</span></button>`:''}
       <div class="stats"><div>POINT<b>${g.score}</b></div><div>TORVET<b>${g.torvet?'OVERSVØMMET':'TØRT'}</b></div><div>STOPPET<b>${g.stopped} / ${g.stopped+g.arrived}</b></div></div>
       <p class="muted">Du sikrede: ${[...g.sec].map(k=>GATES[k].n).join(', ')||'ingenting'}. Åbne: ${open.join(', ')}.</p>
       ${qual?`<div class="row"><label for="nm">NY REKORD! Dine initialer:</label><input type="text" id="nm" maxlength="3" autocomplete="off" value="AAA"><button class="btn alt" type="button" id="saveName">GEM</button></div>`:''}
