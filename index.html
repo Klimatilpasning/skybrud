@@ -76,6 +76,14 @@ canvas{display:block;width:100%;height:auto;image-rendering:pixelated;image-rend
 .card{background:#10152a;border:3px dashed var(--water);padding:10px 12px;display:flex;flex-direction:column;gap:8px}
 .card ul{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
 .card a{color:var(--gold)}
+.fact{background:#10152a;border:3px solid var(--gold);padding:10px 12px;display:flex;gap:12px;align-items:flex-start;animation:factIn .25s steps(3)}
+.fact[hidden]{display:none}
+.fact .fk{font-family:var(--px);font-size:9px;color:#1a1300;background:var(--gold);padding:5px 6px;white-space:nowrap;flex:none}
+.fact p{margin:0;line-height:1.45}
+.fact small{display:block;margin-top:4px;color:var(--muted)}
+.fact a{color:var(--gold)}
+@keyframes factIn{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){.fact{animation:none}}
 .hs{margin:0;padding-left:28px;font-variant-numeric:tabular-nums}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 input[type=text],textarea{font-family:var(--txt);font-size:22px;background:#0a0d1a;color:var(--ink);border:3px solid var(--line);padding:8px}
@@ -131,6 +139,7 @@ footer p{margin:0}
     <div class="toast" id="toast" role="status"></div>
   </div>
 
+  <aside class="fact" id="fact" hidden></aside>
   <section class="panel" id="panel" aria-live="polite"></section>
 
   <footer>
@@ -275,6 +284,37 @@ function music(dt,m){
 /* ---------- UI-hjælpere ---------- */
 let toastTimer=0;
 function toast(msg,kind='meh'){toastEl.textContent=msg;toastEl.className='toast show '+kind;toastTimer=2.4}
+/* ---------- Faktabokse (VIDSTE DU?) - alle fra DNNK's vidensbank ---------- */
+const SRC={
+  guide:['guiden "Få styr på vandet" (DNNK)','https://usercontent.one/wp/www.dnnk.dk/wp-content/uploads/2020/07/2.-Version.-Guide-til-grunderforeningerns-klimatilpasning-PRINT.pdf'],
+  ekstrem:['webinaret "Ekstreme skybrud og stormfloder" (DNNK)','https://youtube.com/watch?v=0Qkl6cc5rfo&t=1535s']
+};
+const FACTS={
+  kloak:['Kloakken er ikke bygget til et skybrud. Det vand, der ikke kan komme ned, løber på overfladen mod de laveste steder.','guide'],
+  sommer:['Skybrud kommer næsten kun om sommeren, fra maj til september.','guide'],
+  transport:['Ved skybrud er den vigtigste løsning at lede vandet derhen, hvor det gør mindst skade.','guide'],
+  vej:['En skybrudsvej er en helt almindelig vej i hverdagen. Den bliver først til en vandvej, når det regner kraftigt.','guide'],
+  kantsten:['Hævede kantsten holder vandet på vejen og styrer det mod et bestemt sted. De virker bedst sammen med andre løsninger.','guide'],
+  lavning:['Græslavninger kan ligge i haver, på legepladser og på fodboldbaner - og rumme store mængder vand.','guide'],
+  kant:['Ved store skybrud kan de grønne arealer i kanten af byen også sende vand ind mod byen.','ekstrem'],
+  tag:['Grønne tage er typisk mættede ved kraftig regn. De er ikke en løsning på ekstrem regn alene.','guide'],
+  tonde:['En regnvandsbeholder er billig, men den løber hurtigt over ved kraftig regn.','guide'],
+  tobrud:['Ved tøbrud smelter sneen hurtigere, end jorden tør op. Den frosne jord kan ikke tage vandet, så det løber på overfladen.','guide'],
+  efteraar:['I lange regnperioder bliver jorden mættet, og grundvandet stiger. Så skal vandet transporteres væk.','guide'],
+  storm:['Ved stormflod presser kraftig vind havvand ind over land. Havet kan også trænge op gennem udløb fra kloakker.','guide'],
+  lukke:['En højvandslukke forhindrer, at vand fra kloakken stuver tilbage op gennem gulvafløb og toiletter.','guide'],
+  draen:['Et omfangsdræn holder jorden langs huset tør og beskytter kælder og fundament.','guide'],
+  naboer:['Oversvømmelser går på tværs af skel og ansvar. Derfor er det en god idé at gå sammen med naboerne.','guide'],
+  uacceptabel:['Ved meget store skybrud handler det om at undgå det helt uacceptable - med beredskab, information og fysiske løsninger.','ekstrem']
+};
+const factEl=$('#fact');
+function showFact(keys){
+  const k=Array.isArray(keys)?keys[Math.floor(Math.random()*keys.length)]:keys,f=FACTS[k];if(!f)return;
+  const [name,url]=SRC[f[1]];
+  factEl.innerHTML=`<span class="fk">VIDSTE DU?</span><p>${f[0]}<small>Kilde: <a href="${url}" target="_blank" rel="noopener">${name}</a></small></p>`;
+  factEl.hidden=false;
+}
+function hideFact(){factEl.hidden=true}
 function banner(txt){bannerEl.textContent=txt;bannerEl.classList.remove('show');void bannerEl.offsetWidth;bannerEl.classList.add('show')}
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
@@ -367,7 +407,7 @@ function updateMeter(){
 function startRegnvej(){
   mode='regnvej';audioInit();if(AC&&AC.state==='suspended')AC.resume();
   setHud('POINT','COMBO','MÅNED','TØR / VÅD');
-  newGame();renderPanel();banner('JANUAR');sfx.win();
+  newGame();hideFact();renderPanel();banner('JANUAR');sfx.win();
 }
 function spawn(){
   const m=curMonth();
@@ -435,6 +475,7 @@ function drawClock(left){
   ctx.fillText(txt,x+(bw-ctx.measureText(txt).width)/2,y+4);
 }
 function endGame(){
+  showFact(['lukke','draen','naboer','tag','tonde']);
   G.running=false;G.sel=-1;sfx.over();banner('ÅRET ER GÅET');renderPanel();
 }
 const MONTH_BANNER={1:'TØVEJR PÅ VEJ',5:'SKYBRUDSSÆSON!',9:'EFTERÅRSREGN',10:'STORMVARSEL!'};
@@ -443,7 +484,7 @@ function update(dt){
   G.t+=dt;
   if(G.t>=G.dur){endGame();return}
   const m=curMonth();
-  if(m!==G.lastMonth){if(G.lastMonth>=0&&MONTH_BANNER[m]){banner(MONTH_BANNER[m]);if(m===5&&!reduce)shake=.4}G.lastMonth=m}
+  if(m!==G.lastMonth){if(G.lastMonth>=0&&MONTH_BANNER[m]){banner(MONTH_BANNER[m]);showFact({1:'tobrud',5:['kloak','sommer'],9:'efteraar',10:'storm'}[m]);if(m===5&&!reduce)shake=.4}G.lastMonth=m}
   G.nextSpawn-=dt;
   if(G.nextSpawn<=0){spawn();G.nextSpawn=SPAWN[m]*.55*(.8+Math.random()*.4)}
   G.houses.forEach((h,i)=>{
@@ -570,7 +611,7 @@ const TV=(()=>{
     mode='torvet';G=null;audioInit();if(AC&&AC.state==='suspended')AC.resume();
     S={phase:'plan',t:0,sec:new Set(),streams:[],bags:[],pops:[],acc:{N:0,P:0,V:0,K:0,B:0},lvl:0,torvet:false,
        stopped:0,arrived:0,fromSec:0,score:0,timeBonus:0,lastSec:-1,overflowSaid:false};
-    setHud('POINT','SIKRET','FASE','TORVET');banner('VÆLG 3 STEDER!');sfx.win();render();
+    showFact(['transport','vej','kantsten','lavning','kant']);setHud('POINT','SIKRET','FASE','TORVET');banner('VÆLG 3 STEDER!');sfx.win();render();
   };
   function toggle(k){
     if(!S||S.phase!=='plan')return;
@@ -580,7 +621,7 @@ const TV=(()=>{
     if(S.sec.size===PICK){S.timeBonus=Math.round(Math.max(0,PLAN-S.t)*30);storm();return}
     render();
   }
-  function storm(){S.phase='storm';S.t=0;banner('VANDET KOMMER!');sfx.thunder();if(!reduce)shake=.5;render()}
+  function storm(){hideFact();S.phase='storm';S.t=0;banner('VANDET KOMMER!');sfx.thunder();if(!reduce)shake=.5;render()}
   function pop(x,y,txt){S.pops.push({x,y,txt,t:0})}
   function addStream(k,over){
     const g=GATES[k],age=S.t/STORM;
@@ -615,7 +656,7 @@ const TV=(()=>{
     }
   }
   function finish(){
-    S.phase='over';S.streams=[];
+    S.phase='over';S.streams=[];showFact(['uacceptabel','naboer','kloak']);
     S.score=S.stopped*10+(S.torvet?0:1000)+Math.round((100-S.lvl)*15)+S.timeBonus;
     sfx.over();banner('SKYBRUDDET ER OVRE');render();
   }
@@ -844,7 +885,7 @@ panel.addEventListener('click',e=>{
   const b=e.target.closest('button');if(!b)return;
   if(b.dataset.bane){if(b.dataset.bane==='torvet')TV.start();else startRegnvej();return}
   if(b.id==='again'){if(mode==='torvet')TV.start();else startRegnvej();return}
-  if(b.id==='menu'){mode='menu';G=null;TV.reset();renderPanel();return}
+  if(b.id==='menu'){hideFact();mode='menu';G=null;TV.reset();renderPanel();return}
   if(b.id==='saveName'){if(mode==='torvet')TV.saveName();else saveName();return}
   if(mode==='torvet'&&TV.click(b))return;
   if(b.id==='close'){G.sel=-1;renderPanel();return}
