@@ -231,7 +231,7 @@ let rain=[],flash=0,shake=0,musicT=0,musicStep=0;
 function curMonth(){return G?Math.min(11,Math.floor(G.t/G.dur*12)):6}
 
 function newGame(){
-  G={t:0,dur:90,score:0,combo:1,best:1,saved:0,lost:0,sel:-1,nextSpawn:1.2,first:true,
+  G={t:0,dur:30,score:0,combo:1,best:1,saved:0,lost:0,sel:-1,nextSpawn:1.2,first:true,
      lessons:new Set(),running:true,paused:false,lastMonth:-1,
      houses:HOUSES.map(h=>({...h,ev:null,cool:0,fx:0,fxType:null}))};
 }
@@ -293,7 +293,7 @@ function renderTitle(){
     <h2>VÆLG BANE</h2>
     <div class="levels">
       <button class="lvl" type="button" data-bane="regnvej"><span class="lv">BANE 1</span><b>REGNVEJ</b>
-        <span>Et år i grundejerforeningen på 90 sekunder. Find årsagen til vandet i kælderen, og vælg den rigtige løsning.</span></button>
+        <span>Et år i grundejerforeningen på 30 sekunder. Find årsagen til vandet i kælderen, og vælg den rigtige løsning.</span></button>
       <button class="lvl" type="button" data-bane="torvet"><span class="lv">BANE 2</span><b>TORVET</b>
         <span>Planlæg byen, før skybruddet rammer. Hvor skal vandet hen? Hold husene og skolen tørre.</span></button>
       <div class="lvl locked"><span class="lv">BANE 3</span><b>HAVNEN</b><span>Regn og høj vandstand på samme tid. Kommer snart.</span></div>
@@ -376,7 +376,7 @@ function spawn(){
   const pool=SCEN.filter(s=>s.months.includes(m));if(!pool.length)return;
   const i=idle[Math.floor(Math.random()*idle.length)];
   const sc=pool[Math.floor(Math.random()*pool.length)];
-  const prog=G.t/G.dur;let dur=20-7*prog;if(G.first){dur=28;G.first=false}
+  const prog=G.t/G.dur;let dur=13-5*prog;if(G.first){dur=15;G.first=false}
   G.houses[i].ev={sc,fill:0,rate:1/dur,step:'cause',mistakes:0,tried:new Set(),opts:null,month:m};
   sfx.blip();
   if(G.sel<0)renderIdle();
@@ -422,6 +422,18 @@ function pickSol(k){
   else{ev.fill=Math.min(.99,ev.fill+.12);G.combo=1;sfx.bad();toast(WRONG[k]||'Det hjælper ikke her.','bad')}
   renderHouse();
 }
+let clockLast=-1;
+function drawClock(left){
+  const s=Math.max(0,Math.ceil(left)),warn=s<=5;
+  if(warn&&s!==clockLast&&s>0)tone(1200,.05,'square',.6);
+  clockLast=s;
+  const txt='0:'+String(s).padStart(2,'0'),bw=44,bh=16,x=W-bw-3,y=H-bh-3;
+  ctx.fillStyle='rgba(8,10,22,.85)';ctx.fillRect(x,y,bw,bh);
+  ctx.strokeStyle=warn?'#ff5470':'#ffd447';ctx.lineWidth=1;ctx.strokeRect(x+.5,y+.5,bw-1,bh-1);
+  ctx.font='8px "Press Start 2P", monospace';ctx.textBaseline='top';
+  ctx.fillStyle=warn&&Math.floor(performance.now()/250)%2?'#fff':(warn?'#ff5470':'#ffd447');
+  ctx.fillText(txt,x+(bw-ctx.measureText(txt).width)/2,y+4);
+}
 function endGame(){
   G.running=false;G.sel=-1;sfx.over();banner('ÅRET ER GÅET');renderPanel();
 }
@@ -431,9 +443,9 @@ function update(dt){
   G.t+=dt;
   if(G.t>=G.dur){endGame();return}
   const m=curMonth();
-  if(m!==G.lastMonth){if(G.lastMonth>=0){banner(MONTH_BANNER[m]||MONTHS[m]);if(m===5&&!reduce)shake=.4}G.lastMonth=m}
+  if(m!==G.lastMonth){if(G.lastMonth>=0&&MONTH_BANNER[m]){banner(MONTH_BANNER[m]);if(m===5&&!reduce)shake=.4}G.lastMonth=m}
   G.nextSpawn-=dt;
-  if(G.nextSpawn<=0){spawn();G.nextSpawn=SPAWN[m]*(.8+Math.random()*.4)}
+  if(G.nextSpawn<=0){spawn();G.nextSpawn=SPAWN[m]*.55*(.8+Math.random()*.4)}
   G.houses.forEach((h,i)=>{
     if(h.cool>0)h.cool-=dt;if(h.fx>0)h.fx-=dt;
     if(h.ev){h.ev.fill+=h.ev.rate*dt;if(h.ev.fill>=1)flood(i)}
@@ -523,6 +535,7 @@ function draw(){
     const p=G.t/G.dur;ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(0,0,W,3);ctx.fillStyle='#ffd447';ctx.fillRect(0,0,Math.round(W*p),3);
   }
   ctx.restore();
+  if(G&&G.running)drawClock(G.dur-G.t);
   // HUD
   if(G){hud.score.textContent=G.score;hud.combo.textContent='x'+G.combo;hud.month.textContent=MONTHS[m];hud.cellar.textContent=G.saved+' / '+G.lost}
 }
@@ -864,6 +877,8 @@ const TV=(()=>{
       ctx.fillStyle='rgba(0,0,0,.5)';ctx.fillRect(0,0,W,3);ctx.fillStyle=S.phase==='plan'?'#ffd447':'#ff5470';ctx.fillRect(0,0,Math.round(W*(1-p)),3);
     }
     ctx.restore();
+    if(S&&S.phase==='plan')drawClock(PLAN-S.t);
+    else if(S&&S.phase==='storm')drawClock(STORM-S.t);
     if(S){
       hud.score.textContent=S.score;hud.combo.textContent=(BUDGET-spent())+' / '+BUDGET;
       hud.month.textContent={plan:'PLANLÆG',storm:'SKYBRUD',after:'EFTER',over:'SLUT'}[S.phase];hud.cellar.textContent=dryCount()+' / 6';
